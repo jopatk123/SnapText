@@ -188,3 +188,19 @@ struct TranslationResultView: View {
             }
     }
 }
+
+struct ProcessingView: View {
+    var cancel: () -> Void
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small)
+            Text("正在处理选区…")
+            Spacer()
+            Button("取消", action: cancel)
+                .keyboardShortcut(.escape, modifiers: [])
+        }
+        .font(.callout)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 8)
+    }
+}

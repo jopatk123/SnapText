@@ -51,6 +51,11 @@ enum OCR {
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.automaticallyDetectsLanguage = true
+            let preferred = ["zh-Hans", "en-US", "zh-Hant", "ja-JP", "ko-KR"]
+            if let supported = try? request.supportedRecognitionLanguages() {
+                let languages = preferred.filter(supported.contains)
+                if !languages.isEmpty { request.recognitionLanguages = languages }
+            }
             request.usesLanguageCorrection = true
             try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
             try Task.checkCancellation()

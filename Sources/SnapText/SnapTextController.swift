@@ -10,6 +10,8 @@ final class SnapTextController: NSObject, NSApplicationDelegate {
     private let selector = SelectionController()
     private var hotKeys: HotKeys?
     private var activeTask: Task<Void, Never>?
+    private var pendingHUD: Task<Void, Never>?
+    private var progressPanel: KeyPanel?
     private var result: KeyPanel?
     private var overlay: NSPanel?
     private var settingsPanel: KeyPanel?
@@ -103,9 +105,15 @@ final class SnapTextController: NSObject, NSApplicationDelegate {
     }
 
     private func capture(_ action: Action, selection: Selection, generation token: UUID) {
+        scheduleHUD(selection: selection, generation: token)
         activeTask = Task { [weak self] in
             guard let self else { return }
-            defer { if self.generation == token { self.activeTask = nil } }
+            defer {
+                if self.generation == token {
+                    self.activeTask = nil
+                    self.hideHUD()
+                }
+            }
             do {
                 let image = try await ScreenGrabber.capture(selection)
                 try Task.checkCancellation()
@@ -134,6 +142,7 @@ final class SnapTextController: NSObject, NSApplicationDelegate {
                     self.clearSession(restoreFocus: true)
                     return
                 }
+                self.hideHUD()
                 self.present(blocks: blocks, image: image, selection: selection, translate: action == .translate)
             } catch {
                 guard !Task.isCancelled, self.generation == token else { return }
@@ -199,6 +208,31 @@ final class SnapTextController: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    private func scheduleHUD(selection: Selection, generation token: UUID) {
+        pendingHUD = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, let self, self.generation == token else { return }
+            let frame = CaptureGeometry.anchoredPanel(size: CGSize(width: 242, height: 54),
+                target: selection.rect, visible: selection.screen.visibleFrame)
+            let panel = self.makePanel(frame: frame)
+            panel.titleVisibility = .hidden
+            panel.standardWindowButton(.closeButton)?.isHidden = true
+            panel.contentView = NSHostingView(rootView: ProcessingView { [weak self] in
+                self?.clearSession(restoreFocus: true)
+            })
+            self.progressPanel = panel
+            panel.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    private func hideHUD() {
+        pendingHUD?.cancel()
+        pendingHUD = nil
+        progressPanel?.orderOut(nil)
+        progressPanel?.contentView = nil
+        progressPanel = nil
+    }
+
     private func makePanel(frame: CGRect) -> KeyPanel {
         let panel = KeyPanel(contentRect: frame, styleMask: [.titled, .utilityWindow, .fullSizeContentView],
                              backing: .buffered, defer: false)
@@ -217,6 +251,7 @@ final class SnapTextController: NSObject, NSApplicationDelegate {
         captureActive = false
         activeTask?.cancel()
         activeTask = nil
+        hideHUD()
         selector.dismiss()
         for panel in [result as NSPanel?, overlay, noticePanel as NSPanel?] {
             panel?.orderOut(nil)
@@ -241,6 +276,7 @@ final class SnapTextController: NSObject, NSApplicationDelegate {
     }
 
     private func notice(_ title: String, _ message: String, openSettings: Bool = false) {
+        hideHUD()
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
                    ?? NSScreen.main else { return }
         let area = screen.visibleFrame
