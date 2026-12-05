@@ -1,0 +1,38 @@
+name: macOS CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          swift --version
+          xcrun --sdk macosx --show-sdk-version
+      - run: swift test
+      - run: ./scripts/build-app.sh
+      - name: Verify the app bundle
+        run: |
+          plutil -lint dist/SnapText.app/Contents/Info.plist
+          codesign --verify --strict --verbose=2 dist/SnapText.app
+          ditto -c -k --keepParent dist/SnapText.app dist/SnapText.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SnapText-macOS
+          path: dist/SnapText.zip
+          if-no-files-found: error
