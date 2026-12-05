@@ -16,8 +16,7 @@ enum Action: UInt32, CaseIterable {
         case .translate: UInt32(kVK_ANSI_2)
         case .screenshot: UInt32(kVK_ANSI_3)
         }
-        return Shortcut(code: key, modifiers: UInt32(optionKey | controlKey),
-                        label: "⌃⌥" + String(rawValue))
+        return Shortcut(code: key, modifiers: UInt32(optionKey), label: "⌥" + String(rawValue))
     }
 }
 

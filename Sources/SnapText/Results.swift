@@ -17,6 +17,8 @@ final class ResultState: ObservableObject {
     @Published var isOverlay = false
     @Published var compact = false
     @Published var copied = false
+    @Published var showOriginal = false
+    @Published var draft = ""
     var onTranslated: (() -> Void)?
     var onToggleOverlay: (() -> Void)?
     var onClose: (() -> Void)?
@@ -27,6 +29,7 @@ final class ResultState: ObservableObject {
         target = Locale.Language(identifier: targetCode)
         phase = translate ? .translating : .text
         original = blocks.map(\.text).joined(separator: "\n\n")
+        draft = original
     }
 
     func translate(using session: TranslationSession) async {
@@ -76,8 +79,6 @@ final class ResultState: ObservableObject {
 
 struct ResultView: View {
     @ObservedObject var state: ResultState
-    @State private var showOriginal = false
-    @State private var draft = ""
     private var translated: String { state.translations.joined(separator: "\n\n") }
 
     var body: some View {
@@ -121,7 +122,7 @@ struct ResultView: View {
             }
             Divider()
             if state.phase == .text {
-                TextEditor(text: $draft)
+                TextEditor(text: $state.draft)
                     .font(.body.monospaced())
                     .scrollContentBackground(.hidden)
                     .padding(7)
@@ -140,13 +141,13 @@ struct ResultView: View {
                         .foregroundStyle(.secondary)
                 }
                 if state.phase == .translated {
-                    Picker("显示", selection: $showOriginal) {
+                    Picker("显示", selection: $state.showOriginal) {
                         Text("译文").tag(false)
                         Text("原文").tag(true)
                     }.pickerStyle(.segmented)
                 }
                 ScrollView {
-                    Text(state.phase == .translated && !showOriginal ? translated : state.original)
+                    Text(state.phase == .translated && !state.showOriginal ? translated : state.original)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
@@ -165,7 +166,7 @@ struct ResultView: View {
                     Button("复制原文") { state.copy(state.original) }
                 }
                 Button(state.phase == .translated ? "复制译文" : "复制文字") {
-                    state.copy(state.phase == .text ? draft :
+                    state.copy(state.phase == .text ? state.draft :
                                state.phase == .translated ? translated : state.original)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -174,7 +175,6 @@ struct ResultView: View {
             }
         }
         .padding(16)
-        .onAppear { draft = state.original }
     }
 }
 
