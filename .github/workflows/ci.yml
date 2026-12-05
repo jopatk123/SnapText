@@ -26,6 +26,8 @@ jobs:
           xcrun --sdk macosx --show-sdk-version
       - run: swift test
       - run: ./scripts/build-app.sh
+      - name: Exercise the signed binary with synthetic image fixtures
+        run: dist/SnapText.app/Contents/MacOS/SnapText --self-test
       - name: Verify the app bundle
         run: |
           plutil -lint dist/SnapText.app/Contents/Info.plist

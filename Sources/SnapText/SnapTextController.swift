@@ -156,7 +156,13 @@ final class SnapTextController: NSObject, NSApplicationDelegate {
         window.standardWindowButton(.closeButton)?.isHidden = true
         result = window
         state.onClose = { [weak self] in self?.clearSession(restoreFocus: true) }
-        state.onTranslated = { [weak self, weak state] in
+        state.onResize = { [weak window] compact in
+            let size = compact ? CGSize(width: 350, height: 52) : CGSize(width: 410, height: 345)
+            let frame = CaptureGeometry.anchoredPanel(size: size, target: selection.rect,
+                                                      visible: selection.screen.visibleFrame)
+            window?.setFrame(frame, display: true)
+        }
+        state.onTranslated = { [weak self, weak state, weak window] in
             guard let self, let state,
                   let patches = OverlayPlanner.plan(image: image, blocks: blocks,
                                                     translated: state.translations, size: selection.rect.size)
@@ -187,6 +193,7 @@ final class SnapTextController: NSObject, NSApplicationDelegate {
                 panel.orderFrontRegardless()
                 window?.orderFrontRegardless()
             }
+            if state.isOverlay { state.showCompact(true) }
             state.onTranslated = nil
         }
         window.makeKeyAndOrderFront(nil)

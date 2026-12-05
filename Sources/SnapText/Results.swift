@@ -15,10 +15,12 @@ final class ResultState: ObservableObject {
     @Published var failure: String?
     @Published var canOverlay = false
     @Published var isOverlay = false
+    @Published var compact = false
     @Published var copied = false
     var onTranslated: (() -> Void)?
     var onToggleOverlay: (() -> Void)?
     var onClose: (() -> Void)?
+    var onResize: ((Bool) -> Void)?
 
     init(blocks: [LocatedText], translate: Bool, targetCode: String) {
         self.blocks = blocks
@@ -59,6 +61,12 @@ final class ResultState: ObservableObject {
         }
     }
 
+    func showCompact(_ value: Bool) {
+        guard value != compact else { return }
+        compact = value
+        onResize?(value)
+    }
+
     func copy(_ text: String) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         NSPasteboard.general.clearContents()
@@ -73,6 +81,30 @@ struct ResultView: View {
     private var translated: String { state.translations.joined(separator: "\n\n") }
 
     var body: some View {
+        if state.compact { compactControls }
+        else { details }
+    }
+
+    private var compactControls: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "translate")
+                .foregroundStyle(.teal)
+                .accessibilityHidden(true)
+            Button(state.isOverlay ? "看原图" : "看译图") { state.onToggleOverlay?() }
+            Button("双语详情") { state.showCompact(false) }
+            Spacer(minLength: 4)
+            Button(state.copied ? "已复制" : "复制译文") { state.copy(translated) }
+                .buttonStyle(.borderedProminent)
+                .tint(.teal)
+            Button { state.onClose?() } label: { Image(systemName: "xmark") }
+                .accessibilityLabel("关闭")
+                .buttonStyle(.borderless)
+                .keyboardShortcut(.escape, modifiers: [])
+        }.padding(.horizontal, 12).padding(.vertical, 9)
+            .controlSize(.small)
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 9) {
                 Image(systemName: state.phase == .text ? "text.viewfinder" : "translate")
@@ -122,7 +154,10 @@ struct ResultView: View {
             }
             HStack {
                 if state.canOverlay {
-                    Button(state.isOverlay ? "看原图" : "原位显示") { state.onToggleOverlay?() }
+                    Button("回到截图") {
+                        if !state.isOverlay { state.onToggleOverlay?() }
+                        state.showCompact(true)
+                    }
                 }
                 Spacer()
                 if state.copied { Text("已复制").font(.caption).foregroundStyle(.secondary) }
